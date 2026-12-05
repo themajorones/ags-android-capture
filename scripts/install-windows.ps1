@@ -105,7 +105,8 @@ $StartScriptContent = $StartScriptContent.Replace('__SYSTEM_ADB_PATH__', $AdbPat
 $StartScriptContent | Set-Content -Encoding UTF8 $StartScript
 
 $TaskAction = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument "-NoProfile -ExecutionPolicy Bypass -File `"$StartScript`""
-$TaskTrigger = New-ScheduledTaskTrigger -AtLogOn -User $env:USERNAME
+$TaskUser = [System.Security.Principal.WindowsIdentity]::GetCurrent().Name
+$TaskTrigger = New-ScheduledTaskTrigger -AtLogOn -User $TaskUser
 $TaskSettings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
 Register-ScheduledTask -TaskName 'AGS Android Capture' -Action $TaskAction -Trigger $TaskTrigger -Settings $TaskSettings -Description 'Starts the local AGS browser bridge; adb and scrcpy run only when a stream is requested.' -Force | Out-Null
 Start-ScheduledTask -TaskName 'AGS Android Capture'
