@@ -18,3 +18,5 @@ Windows builds use MSYS2 MINGW64 and `scripts/build-windows.sh`. Build artifacts
 ## Stream
 
 The bridge listens on `127.0.0.1:17653`. AGS connects to `ws://127.0.0.1:17653/v1/stream`; health is available at `http://127.0.0.1:17653/healthz`.
+
+On Linux, Game View can also connect to `ws://127.0.0.1:17653/v1/device/watch?serial=<ADB device id>`. It streams Android guest RAM, zRAM, and swap byte counts once per second. This uses the Android guest memory view through system ADB, not the browser computer's host memory. The Linux `watch` command is required. Other platforms return a `watch_unsupported` WebSocket error.

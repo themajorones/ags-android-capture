@@ -64,6 +64,7 @@ func main() {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", server.Health)
 	mux.HandleFunc("GET /v1/stream", server.Stream)
+	mux.HandleFunc("GET /v1/device/watch", server.WatchDeviceResources)
 
 	listener, err := getListener(*listenAddress, *useSystemdSocket)
 	if err != nil {

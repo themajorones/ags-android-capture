@@ -3,6 +3,7 @@ package bridge
 import (
 	"context"
 	"encoding/json"
+	"io"
 	"log"
 	"net/http"
 	"sync"
@@ -20,12 +21,15 @@ type Config struct {
 }
 
 type Server struct {
-	config       Config
-	mu           sync.Mutex
-	streams      map[*streamSession]struct{}
-	deviceStream map[string]*streamSession
-	deviceStarts map[string]*deviceStartGate
-	last         time.Time
+	config                   Config
+	mu                       sync.Mutex
+	streams                  map[*streamSession]struct{}
+	deviceStream             map[string]*streamSession
+	deviceStarts             map[string]*deviceStartGate
+	resourceWatches          int
+	last                     time.Time
+	startDeviceResourceWatch func(adbPath, serial string, env []string) (io.ReadCloser, func(), error)
+	resolveResourceDevice    func(ctx context.Context, serial string) ([]string, string, error)
 }
 
 // A device has one scrcpy owner at a time. This prevents duplicate browser
@@ -49,13 +53,16 @@ func New(config Config) *Server {
 	if config.SessionWaitTime <= 0 {
 		config.SessionWaitTime = 20 * time.Second
 	}
-	return &Server{
+	server := &Server{
 		config:       config,
 		streams:      make(map[*streamSession]struct{}),
 		deviceStream: make(map[string]*streamSession),
 		deviceStarts: make(map[string]*deviceStartGate),
 		last:         time.Now(),
 	}
+	server.startDeviceResourceWatch = startDeviceResourceWatch
+	server.resolveResourceDevice = server.connectDevice
+	return server
 }
 
 // Serialize only scrcpy startup for a given device. Concurrent startup pushes
@@ -100,13 +107,30 @@ func (s *Server) acquireDeviceStartup(ctx context.Context, serial string) (func(
 
 func (s *Server) Health(w http.ResponseWriter, _ *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
-	streamCount := s.activeStreamCount()
+	s.mu.Lock()
+	streamCount := len(s.streams)
+	watchCount := s.resourceWatches
+	s.mu.Unlock()
 	_ = json.NewEncoder(w).Encode(map[string]any{
-		"status":       "ok",
-		"streamActive": streamCount > 0,
-		"streamCount":  streamCount,
-		"streamMode":   "local scrcpy packets",
+		"status":             "ok",
+		"streamActive":       streamCount > 0,
+		"streamCount":        streamCount,
+		"resourceWatchCount": watchCount,
+		"streamMode":         "local scrcpy packets",
 	})
+}
+
+func (s *Server) beginResourceWatch() func() {
+	s.mu.Lock()
+	s.resourceWatches++
+	s.last = time.Now()
+	s.mu.Unlock()
+	return func() {
+		s.mu.Lock()
+		s.resourceWatches--
+		s.last = time.Now()
+		s.mu.Unlock()
+	}
 }
 
 func (s *Server) Stream(w http.ResponseWriter, r *http.Request) {
@@ -184,6 +208,12 @@ func (s *Server) activeStreamCount() int {
 	return len(s.streams)
 }
 
+func (s *Server) resourceWatchCount() int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.resourceWatches
+}
+
 func (s *Server) originAllowed(origin string) bool {
 	if origin == "" {
 		return false
@@ -208,7 +238,7 @@ func (s *Server) ExitWhenIdle(ctx context.Context, server *http.Server) {
 			return
 		case <-ticker.C:
 			s.mu.Lock()
-			idle := len(s.streams) == 0 && time.Since(s.last) >= s.config.IdleTimeout
+			idle := len(s.streams) == 0 && s.resourceWatches == 0 && time.Since(s.last) >= s.config.IdleTimeout
 			s.mu.Unlock()
 			if idle {
 				log.Print("no local stream requested; stopping the per-user bridge")

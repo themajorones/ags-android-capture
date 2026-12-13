@@ -42,7 +42,19 @@ func TestHealthReportsIdleBridge(t *testing.T) {
 	if response.Code != http.StatusOK {
 		t.Fatalf("status = %d", response.Code)
 	}
-	if got := response.Body.String(); got == "" || !strings.Contains(got, `"status":"ok"`) || !strings.Contains(got, `"streamActive":false`) || !strings.Contains(got, `"streamCount":0`) {
+	if got := response.Body.String(); got == "" || !strings.Contains(got, `"status":"ok"`) || !strings.Contains(got, `"streamActive":false`) || !strings.Contains(got, `"streamCount":0`) || !strings.Contains(got, `"resourceWatchCount":0`) {
 		t.Fatalf("unexpected health response: %s", got)
+	}
+}
+
+func TestResourceWatchCountsAsBridgeActivity(t *testing.T) {
+	server := New(Config{})
+	finish := server.beginResourceWatch()
+	if got := server.resourceWatchCount(); got != 1 {
+		t.Fatalf("resource watch count = %d, want 1", got)
+	}
+	finish()
+	if got := server.resourceWatchCount(); got != 0 {
+		t.Fatalf("resource watch count after close = %d, want 0", got)
 	}
 }
