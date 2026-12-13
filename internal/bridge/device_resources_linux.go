@@ -11,9 +11,10 @@ import (
 	"github.com/creack/pty"
 )
 
-// AGS overlays only zram0/mm_stat with container-scoped cgroup values. Do not
-// enumerate other host-visible zram devices from the guest sysfs tree.
-const guestResourceShellScript = `printf 'AGS_RESOURCE|'; awk '/^(MemTotal|MemAvailable|SwapTotal|SwapFree):/ { printf "%s=%s,", $1, $2 }' /proc/meminfo; printf '|'; d=/sys/block/zram0; if [ -r "$d/mm_stat" ]; then stats="$(cat "$d/mm_stat" 2>/dev/null)"; [ -z "$stats" ] || printf 'zram0:%s;' "$stats"; fi; printf '\n'`
+// Redroid's AGS image derives zram mm_stat from cgroup swap counters. It is the
+// same usage as /proc/meminfo SwapUsed, so do not report it as a second metric.
+// Other Android devices can still report their own zram0 statistics.
+const guestResourceShellScript = `printf 'AGS_RESOURCE|'; awk '/^(MemTotal|MemAvailable|SwapTotal|SwapFree):/ { printf "%s=%s,", $1, $2 }' /proc/meminfo; printf '|'; case "$(getprop ro.product.model 2>/dev/null)" in redroid*) printf 'redroid:1;' ;; *) d=/sys/block/zram0; if [ -r "$d/mm_stat" ]; then stats="$(cat "$d/mm_stat" 2>/dev/null)"; [ -z "$stats" ] || printf 'zram0:%s;' "$stats"; fi ;; esac; printf '\n'`
 
 func checkDeviceResourceWatchSupport() error {
 	if _, err := exec.LookPath("watch"); err != nil {

@@ -232,7 +232,18 @@ func parseDeviceResourceLine(raw string) (deviceResourceSnapshot, bool) {
 	}
 
 	var zramUsedBytes, zramTotalBytes uint64
-	for _, entry := range strings.Split(parts[1], ";") {
+	redroid := false
+	deviceEntries := strings.Split(parts[1], ";")
+	for _, entry := range deviceEntries {
+		deviceFields := strings.SplitN(entry, ":", 2)
+		if len(deviceFields) == 2 && deviceFields[0] == "redroid" && deviceFields[1] == "1" {
+			redroid = true
+		}
+	}
+	for _, entry := range deviceEntries {
+		if redroid {
+			break
+		}
 		deviceFields := strings.SplitN(entry, ":", 2)
 		if len(deviceFields) != 2 || !strings.HasPrefix(deviceFields[0], "zram") {
 			continue

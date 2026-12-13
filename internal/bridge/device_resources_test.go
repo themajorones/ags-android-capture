@@ -53,6 +53,16 @@ func TestParseDeviceResourceLineRepresentsAbsentMetricsAsNull(t *testing.T) {
 	}
 }
 
+func TestParseDeviceResourceLineDoesNotDuplicateRedroidSwapAsZRAM(t *testing.T) {
+	snapshot, ok := parseDeviceResourceLine("AGS_RESOURCE|MemTotal:=4194304,MemAvailable:=3145728,SwapTotal:=4194304,SwapFree:=3145728,|redroid:1;zram0:1048576 1048576 1048576 4194304 1048576 0 0 0 0;")
+	if !ok {
+		t.Fatal("expected valid Redroid resource sample")
+	}
+	if snapshot.Swap == nil || snapshot.Swap.UsedBytes != 1<<30 || snapshot.ZRAM != nil {
+		t.Fatalf("Redroid swap must be reported once, not duplicated as zRAM: %+v", snapshot)
+	}
+}
+
 func TestParseDeviceResourceLineRejectsMalformedInput(t *testing.T) {
 	for _, line := range []string{"", "watch failed", "AGS_RESOURCE|MemTotal:=1|zram0:bad"} {
 		if _, ok := parseDeviceResourceLine(line); ok {
