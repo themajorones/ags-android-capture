@@ -209,12 +209,16 @@ func (s *Server) connectDevice(ctx context.Context, serial string) ([]string, st
 	}
 	candidates := []string{serial}
 	if hasHostPort(serial) {
-		var err error
-		candidates, err = resolveSerialCandidates(ctx, serial)
-		if err != nil {
-			return nil, "", fmt.Errorf("resolve Android device %s: %w", serial, err)
+		resolved, resolveErr := resolveSerialCandidates(ctx, serial)
+		if resolveErr == nil {
+			candidates = resolved
 		}
+		// The system ADB server may resolve split-DNS names that the Go
+		// resolver cannot. Try the original endpoint if lookup failed.
 		var failures []string
+		if resolveErr != nil {
+			failures = append(failures, fmt.Sprintf("hostname lookup: %v", resolveErr))
+		}
 		connected := false
 		connectDeadline := time.Now().Add(10 * time.Second)
 		for _, candidate := range candidates {
