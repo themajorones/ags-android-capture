@@ -58,6 +58,7 @@ func main() {
 		ADBPath:         adbPath,
 		ScrcpyPath:      scrcpyPath,
 		AllowedOrigins:  allowedOrigins,
+		ADBOrigins:      strings.Fields(os.Getenv("AGS_CAPTURE_ADB_ORIGINS")),
 		IdleTimeout:     *idleTimeout,
 		SessionWaitTime: 20 * time.Second,
 	})
@@ -65,6 +66,7 @@ func main() {
 	mux.HandleFunc("GET /healthz", server.Health)
 	mux.HandleFunc("GET /v1/stream", server.Stream)
 	mux.HandleFunc("GET /v1/preview", server.Preview)
+	mux.HandleFunc("GET /v1/adb", server.ADB)
 	mux.HandleFunc("GET /v1/device/watch", server.WatchDeviceResources)
 
 	listener, err := getListener(*listenAddress, *useSystemdSocket)

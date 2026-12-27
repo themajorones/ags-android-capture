@@ -16,6 +16,7 @@ type Config struct {
 	ADBPath         string
 	ScrcpyPath      string
 	AllowedOrigins  []string
+	ADBOrigins      []string
 	IdleTimeout     time.Duration
 	SessionWaitTime time.Duration
 }
@@ -27,6 +28,7 @@ type Server struct {
 	deviceStream             map[string]*streamSession
 	deviceStarts             map[string]*deviceStartGate
 	resourceWatches          int
+	adbConnections           int
 	last                     time.Time
 	startDeviceResourceWatch func(adbPath, serial string, env []string) (io.ReadCloser, func(), error)
 	resolveResourceDevice    func(ctx context.Context, serial string) ([]string, string, error)
@@ -254,7 +256,7 @@ func (s *Server) ExitWhenIdle(ctx context.Context, server *http.Server) {
 			return
 		case <-ticker.C:
 			s.mu.Lock()
-			idle := len(s.streams) == 0 && s.resourceWatches == 0 && time.Since(s.last) >= s.config.IdleTimeout
+			idle := len(s.streams) == 0 && s.resourceWatches == 0 && s.adbConnections == 0 && time.Since(s.last) >= s.config.IdleTimeout
 			s.mu.Unlock()
 			if idle {
 				log.Print("no local stream requested; stopping the per-user bridge")
