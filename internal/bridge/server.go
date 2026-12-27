@@ -134,6 +134,14 @@ func (s *Server) beginResourceWatch() func() {
 }
 
 func (s *Server) Stream(w http.ResponseWriter, r *http.Request) {
+	s.serveStream(w, r, false)
+}
+
+func (s *Server) Preview(w http.ResponseWriter, r *http.Request) {
+	s.serveStream(w, r, true)
+}
+
+func (s *Server) serveStream(w http.ResponseWriter, r *http.Request, preview bool) {
 	origin := r.Header.Get("Origin")
 	if !s.originAllowed(origin) {
 		http.Error(w, "browser origin is not allowed", http.StatusForbidden)
@@ -157,13 +165,21 @@ func (s *Server) Stream(w http.ResponseWriter, r *http.Request) {
 	}
 	defer conn.Close(websocket.StatusNormalClosure, "stream closed")
 
-	ctx, cancel := context.WithCancel(r.Context())
+	request.preview = preview
+	parent := r.Context()
+	if preview {
+		parent = conn.CloseRead(parent)
+	}
+	ctx, cancel := context.WithCancel(parent)
 	defer cancel()
 	session := &streamSession{serial: request.serial, cancel: cancel, done: make(chan struct{})}
 	s.mu.Lock()
-	previous := s.deviceStream[request.serial]
+	var previous *streamSession
+	if !preview {
+		previous = s.deviceStream[request.serial]
+		s.deviceStream[request.serial] = session
+	}
 	s.streams[session] = struct{}{}
-	s.deviceStream[request.serial] = session
 	s.last = time.Now()
 	activeStreams := len(s.streams)
 	s.mu.Unlock()

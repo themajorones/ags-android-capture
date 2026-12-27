@@ -50,6 +50,9 @@ func (s *Server) runStream(parent context.Context, conn *websocket.Conn, request
 		"--no-audio", "--no-window", "--no-video-playback",
 		"--no-clipboard-autosync", "--ags-browser-stream",
 	}
+	if request.preview {
+		args = append(args, "--no-control")
+	}
 	if request.maxSize > 0 {
 		args = append(args, "--max-size", strconv.Itoa(request.maxSize))
 	}
@@ -158,7 +161,9 @@ func (s *Server) runStream(parent context.Context, conn *websocket.Conn, request
 	outputDone := make(chan error, 1)
 	inputDone := make(chan error, 1)
 	go func() { outputDone <- forwardVideo(parent, conn, stdout) }()
-	go func() { inputDone <- forwardInput(parent, conn, stdin) }()
+	if !request.preview {
+		go func() { inputDone <- forwardInput(parent, conn, stdin) }()
+	}
 
 	var streamErr error
 	outputRead := false

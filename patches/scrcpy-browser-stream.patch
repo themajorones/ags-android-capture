@@ -280,8 +280,8 @@ index c751ec860efd357eb6d4111e6268ab75a474f02b..84cb3f34a5412750624d3ac67636cf26
          return false;
      }
  
-+    if (opts->ags_browser_stream && (!opts->video || !opts->control)) {
-+        LOGE("--ags-browser-stream requires video and control");
++    if (opts->ags_browser_stream && !opts->video) {
++        LOGE("--ags-browser-stream requires video");
 +        return false;
 +    }
 +

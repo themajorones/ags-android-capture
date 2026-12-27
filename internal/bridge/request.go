@@ -12,6 +12,7 @@ type streamRequest struct {
 	bitrate int
 	fps     int
 	maxSize int
+	preview bool
 }
 
 func parseStreamRequest(values url.Values) (streamRequest, error) {
